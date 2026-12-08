@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Python
@@ -19,26 +19,45 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Find and extract ZIP
+      - name: Extract ZIP
         run: |
+          mkdir -p extracted
           ZIP=$(find . -maxdepth 1 -name "*.zip" | head -n 1)
 
           if [ -z "$ZIP" ]; then
-            echo "ZIP archive not found!"
+            echo "ZIP not found!"
             exit 1
           fi
 
-          mkdir -p extracted
           unzip -o "$ZIP" -d extracted
 
-          cp -r extracted/. .
+      - name: Find project folder
+        run: |
+          REQ=$(find extracted -type f -name requirements.txt | head -n 1)
+
+          if [ -z "$REQ" ]; then
+            echo "requirements.txt not found!"
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$REQ")
+
+          if [ ! -f "$PROJECT_DIR/main.py" ]; then
+            echo "main.py not found!"
+            exit 1
+          fi
+
+          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
 
       - name: Install dependencies
         run: |
-          pip install -r requirements.txt
+          python -m pip install --upgrade pip
+          pip install -r "$PROJECT_DIR/requirements.txt"
 
       - name: Start EchoUP
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           ADMIN_IDS: ${{ secrets.ADMIN_IDS }}
-        run: python main.py
+        run: |
+          cd "$PROJECT_DIR"
+          python main.py
